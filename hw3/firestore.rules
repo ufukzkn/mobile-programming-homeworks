@@ -1,6 +1,11 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function demoIsOpen() {
+      // 12 February 2027 at 00:00 in Europe/Istanbul (UTC+03:00).
+      return request.time < timestamp.date(2027, 2, 11) + duration.value(21, 'h');
+    }
+
     function signedIn() {
       return request.auth != null;
     }
@@ -14,7 +19,7 @@ service cloud.firestore {
     }
 
     match /rooms/{code}/members/{uid} {
-      allow create, update: if signedIn() && request.auth.uid == uid
+      allow create, update: if demoIsOpen() && signedIn() && request.auth.uid == uid
         && validCode(code)
         && request.resource.data.keys().hasOnly(['name'])
         && request.resource.data.name is string
@@ -23,10 +28,10 @@ service cloud.firestore {
     }
 
     match /rooms/{code}/messages/{messageId} {
-      allow list: if signedIn() && exists(membership(code))
+      allow list: if demoIsOpen() && signedIn() && exists(membership(code))
         && request.query.limit <= 100;
 
-      allow create: if signedIn() && exists(membership(code))
+      allow create: if demoIsOpen() && signedIn() && exists(membership(code))
         && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'sentAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.name == get(membership(code)).data.name
